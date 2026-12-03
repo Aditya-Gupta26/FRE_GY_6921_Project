@@ -140,6 +140,7 @@ docs/              project documents
 | Market snapshot (latest basis, COT positions) | `results/tables/table6_market_snapshot.csv` | `src/market_snapshot.py` |
 | Data checks (gaps, missing weeks, excluded labels, suspected errors, futures tick) | `results/baseline_summary.txt`, "Data checks" | `src/clean_data.py` |
 | Hedge sensitivity (holding period and window) | `results/tables/hedge_sensitivity.csv`, `hedge_sensitivity_coverage.csv` | `src/hedge_sensitivity.py` |
+| Hedge sensitivity on shared entry dates | `results/tables/hedge_sensitivity_common_entries.csv` | `src/hedge_sensitivity.py` |
 | Cleaned weeks and pairs up to the latest week | `data/processed/weekly_clean_extended.csv`, `eligibility_log_extended.csv` | `src/extend_data.py` |
 | Weekly hedge ledger and hedge check, live weeks after 2025 | `data/processed/hedge_live_weekly_ledger.csv`, `results/tables/live_hedge_check.csv` | `src/extend_data.py` |
 
@@ -175,12 +176,13 @@ holding period. This gives nonoverlapping trades within each horizon. Within a h
 and all strategies use the same entry dates. Longer horizons have different samples, so differences
 across horizons also reflect which dates remain eligible.
 
-The script writes three new files:
+The script writes these files:
 
 | File | Contents |
 |---|---|
 | `results/tables/hedge_sensitivity.csv` | Risk measures for each horizon, window and strategy |
 | `results/tables/hedge_sensitivity_coverage.csv` | Candidate, scheduled and retained trade counts |
+| `results/tables/hedge_sensitivity_common_entries.csv` | Risk measures restricted to entry dates shared by every selected horizon |
 | `data/processed/hedge_sensitivity_ledger.csv` | Positions, estimation dates, proceeds and changes for every trade |
 
 With the saved data and the 104-observation window, the results are:
@@ -196,6 +198,21 @@ The `vr_minus_1to1_pp` column is the difference in variance reduction in percent
 The one-week, 104-observation result reproduces the existing hedge ledger. The four-week sample
 has only 25 trades. Treat the grid as descriptive sensitivity and retain the prespecified
 104-observation baseline when discussing the main results.
+
+To check how much the comparison depends on which dates are eligible, the common-entry table
+uses the dates retained at all three horizons. This leaves 25 entries per horizon in the default
+grid. At the 104-observation window, the results are:
+
+| Holding period | Variance reduction for 1:1 | Variance reduction for rolling |
+|---|---:|---:|
+| 1 week | 72.56% | 71.40% |
+| 2 weeks | 69.73% | 69.65% |
+| 4 weeks | 56.76% | 54.78% |
+
+The rolling hedge's small advantage at one and two weeks in the broader samples disappears on
+the shared dates. This is a descriptive check restricted to trades with an eligible four-week
+exit. Each horizon still has its own exit date and unhedged variance. The CSV has headers only
+when the selected horizons do not permit a matched comparison.
 
 The analysis inherits the existing cleaning choices, retrospective roll exclusions, and exchange
 calendar that skips weekends but does not adjust for exchange holidays. It excludes transaction
