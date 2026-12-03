@@ -1,25 +1,17 @@
-"""Run the whole baseline in order: cleaning, hedge backtest, forecast, charts.
-
-Every table and chart is saved under results/, and the printed output is also written to
-results/baseline_summary.txt.
-
-    python src/run_baseline.py              # uses the saved USDA snapshot in data/raw/
-    python src/run_baseline.py --download   # pulls a fresh copy from the USDA API first
-"""
 import sys
 
 import clean_data
 import download_data
+import extend_data
 import forecast_baseline
 import hedge_baseline
+import hedge_sensitivity
 import make_figures
 import market_snapshot
 from config import ROOT
 
 
 class Tee:
-    """Print to the screen and to the summary file at the same time."""
-
     def __init__(self, *streams):
         self.streams = streams
 
@@ -48,6 +40,9 @@ def main():
             forecast_baseline.main()
             make_figures.main()
             market_snapshot.main()
+            print("\nHedge sensitivity checks (src/hedge_sensitivity.py, cents/bu)")
+            hedge_sensitivity.main([])
+            extend_data.main()
         finally:
             sys.stdout = stdout
     print(f"\nSummary written to {out.relative_to(ROOT)}")

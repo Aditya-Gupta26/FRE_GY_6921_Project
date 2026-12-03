@@ -22,7 +22,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from config import CONTRACT_BU, FULL_HEDGE, PROCESSED, SALE_BU, TABLES, VALID_LAST_YEAR
+from config import CONTRACT_BU, FULL_HEDGE, PROCESSED, ROOT, SALE_BU, TABLES, VALID_LAST_YEAR
 from hedge_baseline import contracts, load_pairs, ols_slope
 
 
@@ -163,11 +163,11 @@ def run_sensitivity(pairs, horizons=(1, 2, 4), windows=(52, 104, 156)):
     return summarize(ledger), ledger, pd.DataFrame(coverage)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--horizons", nargs="+", type=int, default=[1, 2, 4], help="Holding periods in whole weeks.")
     parser.add_argument("--windows", nargs="+", type=int, default=[52, 104, 156], help="Completed eligible weekly observations used to estimate each ratio.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         summary, ledger, coverage = run_sensitivity(load_pairs(), args.horizons, args.windows)
     except ValueError as error:
@@ -183,7 +183,7 @@ def main():
     print("\nWindows use completed one-week observations. Positions stay fixed until sale.")
     print("Entry dates do not overlap within each horizon; samples differ between horizons.")
     print("Results are descriptive sensitivity checks, with the baseline cleaning and calendar limitations.")
-    print(f"Saved summary and coverage to {TABLES}; trade ledger to {PROCESSED}.")
+    print(f"Saved summary and coverage to {TABLES.relative_to(ROOT)}; trade ledger to {PROCESSED.relative_to(ROOT)}.")
     return summary, ledger, coverage
 
 

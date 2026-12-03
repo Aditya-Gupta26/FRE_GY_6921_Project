@@ -1,14 +1,3 @@
-"""Forecast baseline for next week's Illinois cash bid.
-
-We predict the change from this week's cash bid to next week's bid. The persistence benchmark
-predicts a zero change. We compare it with two linear regressions:
-  - cash only: the current cash bid and the prior weekly cash price change,
-  - with basis: the same two inputs plus the current basis.
-
-Here we only score the validation years 2020-2021, so the 2022-2025 test years stay untouched.
-Each validation forecast comes from a regression refitted on an expanding window that only uses
-outcomes known by the forecast date. All models are scored on the same weeks.
-"""
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -26,11 +15,9 @@ def build_dataset():
         "date": w["date"], "target_date": w["date"].shift(-1),
         "cash": w["cash"], "basis": w["basis"],
         "prev_change": w["cash"] - w["cash"].shift(),
-        "y": w["cash"].shift(-1) - w["cash"],          # next week's cash change, what we forecast
+        "y": w["cash"].shift(-1) - w["cash"],
         "period": w["period"],
     })
-    # we need a seven-day gap on both sides, a valid contract label (for the basis), and no
-    # suspected recording error in any of the three weeks involved
     gap_prev = (w["date"] - w["date"].shift()).dt.days
     gap_next = (w["date"].shift(-1) - w["date"]).dt.days
     ok_row = w["label_ok"] & ~w["suspect"]
@@ -50,7 +37,6 @@ def expanding_forecasts(d, cols, rows):
 
 
 def dm_test(e_model, e_bench):
-    """Diebold-Mariano test on absolute errors: is the model's error different from the benchmark's?"""
     dl = np.abs(e_model) - np.abs(e_bench)
     t = dl.mean() / (dl.std(ddof=1) / np.sqrt(len(dl)))
     return t, 2 * (1 - stats.norm.cdf(abs(t)))
@@ -59,7 +45,7 @@ def dm_test(e_model, e_bench):
 def main(verbose=True):
     d = build_dataset()
     val = d.index[d["period"] == "validation"].to_numpy()
-    y = 100 * d.loc[val, "y"].to_numpy()                       # cents per bushel
+    y = 100 * d.loc[val, "y"].to_numpy()
     preds = {
         "Persistence (no change)": np.zeros(len(val)),
         "Linear regression, cash only": 100 * expanding_forecasts(d, CASH_ONLY, val),
@@ -69,7 +55,6 @@ def main(verbose=True):
     for name, f in preds.items():
         e = y - f
         moved = y != 0
-        # direction and the test only make sense for models that predict a change
         da = np.mean(np.sign(f[moved]) == np.sign(y[moved])) if name != "Persistence (no change)" else np.nan
         t, pv = dm_test(e, y) if name != "Persistence (no change)" else (np.nan, np.nan)
         rows.append({"model": name, "weeks": len(y), "MAE_c_bu": np.mean(np.abs(e)),
@@ -77,7 +62,6 @@ def main(verbose=True):
                      "DM_stat_vs_persistence": t, "DM_p_value": pv})
     res = pd.DataFrame(rows)
 
-    # coefficients fitted on the training years, to see what each input does
     train = d[d["period"] == "train"]
     coef = []
     for name, cols in [("cash only", CASH_ONLY), ("with basis", WITH_BASIS)]:

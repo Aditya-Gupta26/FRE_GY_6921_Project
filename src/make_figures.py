@@ -1,9 +1,3 @@
-"""Baseline charts, saved to results/figures/.
-
-Figure 1 shows the cash bid, futures price and basis over the whole sample, Figure 2 the training
-regression behind the hedge ratio, and Figure 3 how many contracts each hedge holds in the test years.
-The figure numbers and titles go in the captions of our write-up, so the images carry no titles.
-"""
 import matplotlib
 
 matplotlib.use("Agg")
@@ -27,7 +21,6 @@ plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor"
 
 
 def shade(ax, label=False):
-    """Shade the train, validation and test years in the background."""
     for a, b, name, col in PERIODS:
         ax.axvspan(pd.Timestamp(a), pd.Timestamp(b), color=col, zorder=0, lw=0)
         if label:

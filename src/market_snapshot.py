@@ -1,10 +1,3 @@
-"""Current market snapshot for the market context section of our proposal.
-
-From our own data pulls we report:
-  - the latest Illinois cash bid, futures price and basis, against the average November basis in
-    2010-2025 and the low point of this year's harvest season;
-  - who holds CBOT corn futures in the latest CFTC Commitments of Traders report.
-"""
 import pandas as pd
 
 from config import COT_CSV, RAW_CSV, TABLES

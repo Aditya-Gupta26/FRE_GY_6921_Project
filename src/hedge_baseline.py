@@ -1,22 +1,3 @@
-"""Hedge baseline for the 50,000-bushel sale.
-
-At the start of each eligible week we compare four positions:
-  - no futures,
-  - a short position of 10 contracts (the 1:1 hedge),
-  - a static minimum-variance short position, with the hedge ratio estimated once on 2010-2019,
-  - a rolling minimum-variance short position, re-estimated each week on the most recent 104
-    eligible weeks completed by the hedge date.
-
-The hedge ratio is the slope from regressing weekly cash price changes on same-contract futures price
-changes. The slope multiplied by 10 gives the contract count, which we round to the nearest integer
-with a floor of zero.
-
-Sale proceeds equal 50,000 times the sale-date cash bid plus 5,000 times the number of short contracts
-times the decline in the futures price. Subtracting the cash value of the crop at hedge entry and
-dividing by 50,000 gives the weekly change in effective sale price per bushel:
-    change = cash change - (contracts / 10) x futures change
-Our main measure is the percentage reduction in the variance of this change relative to no hedge.
-"""
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -25,7 +6,6 @@ from config import CONTRACT_BU, FULL_HEDGE, N_BOOT, PROCESSED, ROLL_WINDOW, SALE
 
 
 def contracts(h):
-    """Contracts for a hedge ratio h: 10 x h rounded to the nearest whole contract, never below zero."""
     return max(0, int(np.floor(FULL_HEDGE * h + 0.5)))
 
 
@@ -34,16 +14,15 @@ def ols_slope(ds, df):
     return fit.params[1], fit.bse[1], fit.rsquared, int(fit.nobs)
 
 
-def load_pairs():
-    p = pd.read_csv(PROCESSED / "eligibility_log.csv", parse_dates=["entry_date", "sale_date", "fnd"])
+def load_pairs(path=PROCESSED / "eligibility_log.csv"):
+    p = pd.read_csv(path, parse_dates=["entry_date", "sale_date", "fnd"])
     p = p[p["eligible"]].reset_index(drop=True)
-    p["dS"] = 100 * (p["cash_sale"] - p["cash_entry"])      # cash change, cents per bushel
-    p["dF"] = 100 * (p["fut_sale"] - p["fut_entry"])        # futures change, cents per bushel
+    p["dS"] = 100 * (p["cash_sale"] - p["cash_entry"])
+    p["dF"] = 100 * (p["fut_sale"] - p["fut_entry"])
     return p
 
 
 def rolling_ratios(p, rows):
-    """Rolling hedge ratio for each hedge week, using only weeks whose sale date is on or before the hedge date."""
     h, first = [], []
     for i in rows:
         done = p[p["sale_date"] <= p.at[i, "entry_date"]].tail(ROLL_WINDOW)
@@ -53,8 +32,20 @@ def rolling_ratios(p, rows):
     return np.array(h), first
 
 
+def weekly_ledger(p, rows, N_s):
+    h_r, win_start = rolling_ratios(p, rows)
+    N_r = np.array([contracts(h) for h in h_r])
+    ledger = p.loc[rows, ["entry_date", "sale_date", "contract", "cash_entry", "cash_sale", "fut_entry", "fut_sale", "dS", "dF"]].copy()
+    ledger["rolling_window_start"] = win_start
+    ledger["h_rolling"] = h_r
+    ledger["N_rolling"] = N_r
+    for lab, N in [("none", 0), ("1to1", FULL_HEDGE), ("static", N_s)]:
+        ledger[f"proceeds_{lab}_usd"] = SALE_BU * ledger["cash_sale"] + CONTRACT_BU * N * (ledger["fut_entry"] - ledger["fut_sale"])
+    ledger["proceeds_rolling_usd"] = SALE_BU * ledger["cash_sale"] + CONTRACT_BU * N_r * (ledger["fut_entry"] - ledger["fut_sale"])
+    return ledger
+
+
 def performance(ds, dv, rng):
-    """Mean, standard deviation, variance reduction (with a bootstrap 95% interval) and worst week for each position."""
     idx = rng.integers(0, len(ds), size=(N_BOOT, len(ds)))
     var0 = ds[idx].var(axis=1, ddof=1)
     rows = []
@@ -70,16 +61,13 @@ def performance(ds, dv, rng):
 
 def main(verbose=True):
     p = load_pairs()
-    k = CONTRACT_BU / SALE_BU          # each contract covers one tenth of the sale
+    k = CONTRACT_BU / SALE_BU
     tr, te = p[p["period"] == "train"], p[p["period"] == "test"]
 
-    # static hedge ratio from the training years
     h_s, se_s, r2_s, n_s = ols_slope(tr["dS"].to_numpy(), tr["dF"].to_numpy())
     N_s = contracts(h_s)
-    # rolling hedge ratio for every test week
-    test_rows = te.index.to_numpy()
-    h_r, win_start = rolling_ratios(p, test_rows)
-    N_r = np.array([contracts(h) for h in h_r])
+    ledger = weekly_ledger(p, te.index.to_numpy(), N_s)
+    h_r, N_r = ledger["h_rolling"].to_numpy(), ledger["N_rolling"].to_numpy()
 
     ds_te, df_te = te["dS"].to_numpy(), te["dF"].to_numpy()
     dv_test = {
@@ -100,7 +88,6 @@ def main(verbose=True):
     perf = pd.concat([perf_tr.assign(sample="train 2010-2019"), perf_te.assign(sample="test 2022-2025")])
     perf = perf[["sample"] + [c for c in perf.columns if c != "sample"]]
 
-    # does the minimum-variance hedge beat the 1:1 hedge in the test years? (same bootstrap draws)
     names = list(dv_test)
     var0 = ds_te[idx].var(axis=1, ddof=1)
     vr_b = {n: 1 - dv_test[n][idx].var(axis=1, ddof=1) / var0 for n in names}
@@ -112,15 +99,6 @@ def main(verbose=True):
         "N_star_unrounded": FULL_HEDGE * h_s, "N_star": N_s,
         "rolling_h_min_test": h_r.min(), "rolling_h_median_test": np.median(h_r), "rolling_h_max_test": h_r.max(),
         "rolling_N_min_test": N_r.min(), "rolling_N_max_test": N_r.max()}])
-
-    # week-by-week ledger for the test years, so the proceeds can be checked by hand or in Excel
-    ledger = te[["entry_date", "sale_date", "contract", "cash_entry", "cash_sale", "fut_entry", "fut_sale", "dS", "dF"]].copy()
-    ledger["rolling_window_start"] = win_start
-    ledger["h_rolling"] = h_r
-    ledger["N_rolling"] = N_r
-    for lab, N in [("none", 0), ("1to1", FULL_HEDGE), ("static", N_s)]:
-        ledger[f"proceeds_{lab}_usd"] = SALE_BU * ledger["cash_sale"] + CONTRACT_BU * N * (ledger["fut_entry"] - ledger["fut_sale"])
-    ledger["proceeds_rolling_usd"] = SALE_BU * ledger["cash_sale"] + CONTRACT_BU * N_r * (ledger["fut_entry"] - ledger["fut_sale"])
 
     est.to_csv(TABLES / "table2_hedge_ratio.csv", index=False)
     perf.to_csv(TABLES / "table3_hedge_performance.csv", index=False)

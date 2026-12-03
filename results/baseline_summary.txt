@@ -11,6 +11,19 @@ Data checks
   excluded label: 2021-12-23 'Dec' (contract not trading on quote date), futures 6.1140
   suspected recording error: 2016-06-03 cash bid 4.68 (weeks before and after 3.94, 4.04); futures 4.1275, 4.1825, 4.2300; basis -0.1875, +0.4975, -0.1900
   quotes on or after first notice day: 33
+  days between consecutive quotes (days: count): {5: 1, 6: 23, 7: 743, 8: 24, 9: 1, 13: 1, 14: 14, 21: 2, 35: 1}
+  weeks with no quote: 23 of 834 (2010-12-17, 2010-12-24, 2010-12-31, 2011-01-07, 2012-10-26, 2012-11-23, 2013-10-04, 2013-10-11, 2013-11-29, 2014-11-28, 2014-12-26, 2015-11-27, 2015-12-25, 2016-01-01, 2017-11-24, 2018-11-23, 2019-11-29, 2020-12-25, 2021-01-15, 2021-07-02, 2021-11-26, 2022-06-17, 2023-06-16)
+  contract label changes between consecutive quotes: 81
+  same-contract weekly basis moves of 40 cents or more: 7, of which into or back out of a suspected recording error: 2
+  futures prices on CBOT's quarter-cent tick: 99.3% of weeks to 2018, 40.2% from 2019 (214 of 358 off the tick); on a 0.05-cent grid: 99.8% of all weeks
+
+Data summary by period: price levels on weeks with a valid label and no suspected error ($/bu, basis in cents/bu);
+weekly changes on eligible pairs (cents/bu)
+  period      weeks cash mean   cash range basis mean basis SD pairs  SD dS  SD dF  SD dB   corr
+  train         501      4.52   2.82-8.38      -12.57    24.79   396  19.00  18.41   6.55  0.939
+  validation     99      4.60   2.94-7.53       -2.46    30.18    77  21.89  19.70  10.59  0.876
+  test          206      5.11   3.44-8.03      -17.51    26.81   168  18.98  18.22   9.95  0.858
+  all           806      4.68   2.82-8.38      -12.59    26.35   641  19.35  18.50   8.12  0.909
 
 Table 1: sample funnel
   Weekly observations, 2010-01-08 to 2025-12-26            811
@@ -69,3 +82,61 @@ Table 6: market snapshot
     Managed money                      long   244,177  short   278,039  net    -33,862 (-1.7% of OI)
     Other reportables                  long   187,642  short    73,990  net   +113,652 (+5.8% of OI)
     Non-reportable (small traders)     long   181,977  short   164,342  net    +17,635 (+0.9% of OI)
+
+Hedge sensitivity checks (src/hedge_sensitivity.py, cents/bu)
+ horizon_weeks  window_observations             strategy  trades  sd_dV_c_bu  variance_reduction_pct  vr_minus_1to1_pp
+             1                   52             no_hedge     168       18.98                    0.00            -72.53
+             1                   52           one_to_one     168        9.95                   72.53              0.00
+             1                   52  static_min_variance     168        9.95                   72.53              0.00
+             1                   52 rolling_min_variance     168        9.86                   73.01              0.48
+             1                  104             no_hedge     168       18.98                    0.00            -72.53
+             1                  104           one_to_one     168        9.95                   72.53              0.00
+             1                  104  static_min_variance     168        9.95                   72.53              0.00
+             1                  104 rolling_min_variance     168        9.86                   73.01              0.48
+             1                  156             no_hedge     168       18.98                    0.00            -72.53
+             1                  156           one_to_one     168        9.95                   72.53              0.00
+             1                  156  static_min_variance     168        9.95                   72.53              0.00
+             1                  156 rolling_min_variance     168        9.83                   73.17              0.64
+             2                   52             no_hedge      72       25.18                    0.00            -75.12
+             2                   52           one_to_one      72       12.56                   75.12              0.00
+             2                   52  static_min_variance      72       12.56                   75.12              0.00
+             2                   52 rolling_min_variance      72       12.52                   75.29              0.17
+             2                  104             no_hedge      72       25.18                    0.00            -75.12
+             2                  104           one_to_one      72       12.56                   75.12              0.00
+             2                  104  static_min_variance      72       12.56                   75.12              0.00
+             2                  104 rolling_min_variance      72       12.54                   75.22              0.10
+             2                  156             no_hedge      72       25.18                    0.00            -75.12
+             2                  156           one_to_one      72       12.56                   75.12              0.00
+             2                  156  static_min_variance      72       12.56                   75.12              0.00
+             2                  156 rolling_min_variance      72       12.49                   75.39              0.27
+             4                   52             no_hedge      25       34.56                    0.00            -56.76
+             4                   52           one_to_one      25       22.73                   56.76              0.00
+             4                   52  static_min_variance      25       22.73                   56.76              0.00
+             4                   52 rolling_min_variance      25       23.14                   55.15             -1.61
+             4                  104             no_hedge      25       34.56                    0.00            -56.76
+             4                  104           one_to_one      25       22.73                   56.76              0.00
+             4                  104  static_min_variance      25       22.73                   56.76              0.00
+             4                  104 rolling_min_variance      25       23.24                   54.78             -1.98
+             4                  156             no_hedge      25       34.56                    0.00            -56.76
+             4                  156           one_to_one      25       22.73                   56.76              0.00
+             4                  156  static_min_variance      25       22.73                   56.76              0.00
+             4                  156 rolling_min_variance      25       23.05                   55.53             -1.23
+
+Windows use completed one-week observations. Positions stay fixed until sale.
+Entry dates do not overlap within each horizon; samples differ between horizons.
+Results are descriptive sensitivity checks, with the baseline cleaning and calendar limitations.
+Saved summary and coverage to results/tables; trade ledger to data/processed.
+
+Live weeks after our window (data: our saved snapshot in data/raw/, pulled 2026-11-21 13:27 UTC)
+  46 weeks, 2026-01-02 to 2026-11-13; quote days {'Friday': 43, 'Thursday': 3}; not a Friday: 2026-04-02 (Thursday), 2026-06-18 (Thursday), 2026-07-02 (Thursday)
+  suspected recording error: 2026-01-16 cash bid 4.03 (weeks before and after 4.23, 4.08); futures 4.4580, 5.2460, 4.3040; basis -0.2280, -1.2160, -0.2240
+  latest week 2026-11-13 cannot be checked for a one-week spike until the next week arrives
+  pairs with a sale after 2025-12-26: 46, eligible 32; reasons for exclusion: {'not exactly 7 days apart': 6, 'sale on or after first notice day': 3, 'futures contract changes within the week': 3, 'suspected recording error': 2}
+  inside our window, 0 weeks and 0 pairs differ from our saved snapshot
+  hedge check on the live weeks: weekly change in effective sale price (cents/bu)
+    No hedge (0 contracts)                    32 weeks  SD  13.24  VR   0.00%  [  0.0,   0.0]
+    1:1 hedge (10 contracts)                  32 weeks  SD   3.30  VR  93.79%  [ 82.6,  98.6]
+    Static min-variance (10 contracts)        32 weeks  SD   3.30  VR  93.79%  [ 82.6,  98.6]
+    Rolling min-variance (8-10 contracts)     32 weeks  SD   3.34  VR  93.63%  [ 84.1,  97.8]
+  latest eligible hedge week: 2026-11-06 to 2026-11-13 (Dec-2026), rolling ratio 0.9627, 10 contracts, proceeds $209,600 (no hedge $211,500)
+  saved data/processed/weekly_clean_extended.csv, data/processed/eligibility_log_extended.csv, data/processed/hedge_live_weekly_ledger.csv, results/tables/live_hedge_check.csv
