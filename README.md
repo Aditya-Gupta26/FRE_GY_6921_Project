@@ -78,6 +78,8 @@ units.
   holding futures in the delivery period.
 - `data/processed/eligibility_log.csv` lists every pair and the reason it was kept or excluded.
 
+The [interactive scenario demo and backup replay](demo/README.md) show how the hedge week, rolling window and short position change realized proceeds.
+
 ## Data for the live demo
 
 Our results stop at December 26, 2025, but the demo places a hedge in a 2026 week. `src/extend_data.py`
