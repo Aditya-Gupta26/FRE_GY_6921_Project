@@ -86,6 +86,23 @@ def summarize(ledger):
     return pd.DataFrame(rows)
 
 
+def summarize_common_entries(ledger, summary):
+    """Compare horizons on entry dates retained for every tested horizon."""
+    entries = ledger[["horizon_weeks", "entry_date"]].drop_duplicates()
+    horizon_count = entries["horizon_weeks"].nunique()
+    counts = entries["entry_date"].value_counts()
+    common_dates = counts.index[counts == horizon_count]
+    if horizon_count < 2 or len(common_dates) < 2:
+        return summary.iloc[:0]
+
+    matched = ledger.loc[ledger["entry_date"].isin(common_dates)]
+    unhedged = matched.loc[matched["strategy"] == "no_hedge"]
+    variances = unhedged.groupby(["horizon_weeks", "window_observations"])["dV_c_bu"].var()
+    if (variances <= 0).any():
+        return summary.iloc[:0]
+    return summarize(matched)
+
+
 def run_sensitivity(pairs, horizons=(1, 2, 4), windows=(52, 104, 156)):
     """Return a summary, an auditable trade ledger, and sample-coverage counts."""
     if not horizons or any(h < 1 or int(h) != h for h in horizons):
@@ -177,6 +194,8 @@ def main(argv=None):
     summary.to_csv(TABLES / "hedge_sensitivity.csv", index=False, date_format="%Y-%m-%d")
     coverage.to_csv(TABLES / "hedge_sensitivity_coverage.csv", index=False)
     ledger.to_csv(PROCESSED / "hedge_sensitivity_ledger.csv", index=False, date_format="%Y-%m-%d")
+    matched = summarize_common_entries(ledger, summary)
+    matched.to_csv(TABLES / "hedge_sensitivity_common_entries.csv", index=False, date_format="%Y-%m-%d")
     columns = ["horizon_weeks", "window_observations", "strategy", "trades",
                "sd_dV_c_bu", "variance_reduction_pct", "vr_minus_1to1_pp"]
     print(summary[columns].to_string(index=False, float_format=lambda value: f"{value:.2f}"))
