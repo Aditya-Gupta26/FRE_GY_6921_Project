@@ -9,29 +9,35 @@ rolling minimum-variance hedge with CBOT corn futures (ZC) stabilizes the grower
 more than a one-for-one hedge of 10 contracts. We also test whether the current local basis improves a
 one-week-ahead forecast of the Illinois cash bid.
 
-This repository holds our data pipeline, the hedge comparison and its sensitivity checks, a first
-forecast comparison against the persistence benchmark, and the extension of our data to the latest
-USDA week for the live demo.
+This repository holds the data pipeline, hedge baseline and sensitivity checks, linear and
+validation-tuned radial basis function (RBF) forecasts, the final 2022-2025 forecast comparison, and an
+offline scenario demo built from the saved USDA data.
 
 ## Setup
 
-We tested the code with Python 3.13, using pandas 3.1, NumPy 2.5, SciPy 1.18, statsmodels 0.15 and
-Matplotlib 3.11, and again with pandas 2.2, NumPy 2.1, SciPy 1.14, statsmodels 0.14 and Matplotlib 3.9.
-Both give the same printed summary.
+The release was verified on Windows with CPython 3.12.16, NumPy 2.5.5, pandas 3.1.2, SciPy 1.18.1,
+statsmodels 0.15.0, Matplotlib 3.11.2, and scikit-learn 1.9.1. Run these commands from the repository
+root using the same Python environment throughout.
 
 ```
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python src/run_baseline.py
+python src/forecast_rbf.py
 python src/check_reproducibility.py
 ```
 
-`run_baseline.py` runs everything in order and takes well under a minute. It uses the USDA and CFTC
-snapshot saved in `data/raw/`, so the numbers match ours exactly. Its printed output is also saved to
-`results/baseline_summary.txt`. `check_reproducibility.py` reruns the pipeline itself and checks that
-every table in `data/processed/` and `results/tables/` matches the committed version (a table not
-committed yet is compared with the file on disk). Numbers must agree to nine significant digits, and a
-table the run no longer writes counts as a failure. We do not compare files byte by byte, because
-different NumPy builds can change the last digit of a float.
+`run_baseline.py` rebuilds the cleaned data, hedge baseline, holding-period checks, linear validation
+forecasts, figures, market snapshot, and cached live-week ledgers from `data/raw/`. It also writes
+`results/baseline_summary.txt`. `forecast_rbf.py` then tunes both RBF specifications and writes the
+five-model forecast test, prediction ledger, and two tuning tables. This step fits 27 validation
+configurations per input set and refits at each test origin, so allow it to finish the printed grid.
+Runtime depends on the machine.
+
+The checker repeats both commands in a temporary copy of the source code and saved raw data. It
+compares the rebuilt CSVs with their committed versions, or with the current files when they are
+uncommitted, using relative and absolute tolerances of 1e-9. It preserves the working data and results
+on success or failure. The full check includes RBF tuning and has no fixed timeout. Run it after
+generating the working outputs above, or on a checkout containing the saved final outputs.
 
 `python src/run_baseline.py --download` replaces the snapshot with a fresh pull before running. USDA adds
 a new week every Friday, but our analysis window is fixed, so new weeks do not change the main results
@@ -82,7 +88,8 @@ The [interactive scenario demo and backup replay](demo/README.md) show how the h
 
 ## Data for the live demo
 
-Our results stop at December 26, 2025, but the demo places a hedge in a 2026 week. `src/extend_data.py`
+Our historical results stop at December 26, 2025. The demo replays completed hedges, including 2026
+weeks in the saved snapshot. `src/extend_data.py`
 runs the same cleaning rules on every week up to the latest one and labels the weeks after our window
 `live`. These weeks never enter the train, validation or test results.
 
@@ -117,11 +124,12 @@ data/README.md     data dictionary
 data/raw/          USDA and CFTC snapshots and pull details
 data/processed/    cleaned weekly data, eligibility logs, weekly hedge ledgers (test years and live weeks)
 data/live/         fresh pulls for the live demo (created by extend_data.py --download, not committed)
-src/               Python code (run_baseline.py runs everything)
+src/               baseline pipeline, RBF forecasting, and reproducibility checker
 results/tables/    tables as CSV
 results/figures/   charts as PNG
-results/baseline_summary.txt   printed output of the full run
+results/baseline_summary.txt   printed output of the baseline pipeline
 excel/             Excel checks of the proceeds calculation
+demo/              scenario builder, HTML template, and captioned backup GIF
 docs/              project documents
 ```
 
@@ -130,32 +138,41 @@ docs/              project documents
 | Result | File | Code |
 |---|---|---|
 | Data summary by sample period (prices, basis, weekly changes) | `results/tables/data_summary.csv` | `src/clean_data.py` |
-| Table 1, sample funnel | `results/tables/table1_sample_funnel.csv` | `src/clean_data.py` |
-| Table 2, hedge ratio and contracts | `results/tables/table2_hedge_ratio.csv` | `src/hedge_baseline.py` |
-| Table 3, hedge comparison (train and test) | `results/tables/table3_hedge_performance.csv` | `src/hedge_baseline.py` |
-| Table 4, forecast comparison (validation) | `results/tables/table4_forecast_validation.csv` | `src/forecast_baseline.py` |
-| Table 5, regression coefficients (train) | `results/tables/table5_forecast_coefficients_train.csv` | `src/forecast_baseline.py` |
-| Figure 1, cash bid, futures and basis | `results/figures/figure1_prices_and_basis.png` | `src/make_figures.py` |
+| Sample funnel (final report Table A2) | `results/tables/table1_sample_funnel.csv` | `src/clean_data.py` |
+| Hedge ratio and contracts | `results/tables/table2_hedge_ratio.csv` | `src/hedge_baseline.py` |
+| Hedge comparison (final report Table 1) | `results/tables/table3_hedge_performance.csv` | `src/hedge_baseline.py` |
+| Linear forecast validation | `results/tables/table4_forecast_validation.csv` | `src/forecast_baseline.py` |
+| Training regression coefficients | `results/tables/table5_forecast_coefficients_train.csv` | `src/forecast_baseline.py` |
+| Five-model forecast test (final report Table 4) | `results/tables/table6_forecast_test.csv` | `src/forecast_rbf.py` |
+| Forecasts on the 182 test origins | `results/tables/forecast_test_predictions.csv` | `src/forecast_rbf.py` |
+| RBF validation grids | `results/tables/rbf_tuning_cash_only.csv`, `rbf_tuning_with_basis.csv` | `src/forecast_rbf.py` |
+| Cash bid, futures and basis (final report Figure 1) | `results/figures/figure1_prices_and_basis.png` | `src/make_figures.py` |
 | Figure 2, hedge regression (train) | `results/figures/figure2_hedge_regression_train.png` | `src/make_figures.py` |
 | Figure 3, contracts held in the test years | `results/figures/figure3_rolling_hedge_size_test.png` | `src/make_figures.py` |
 | Weekly hedge ledger, test years | `data/processed/hedge_test_weekly_ledger.csv` | `src/hedge_baseline.py` |
 | Market snapshot (latest basis, COT positions) | `results/tables/table6_market_snapshot.csv` | `src/market_snapshot.py` |
 | Data checks (gaps, missing weeks, excluded labels, suspected errors, futures tick) | `results/baseline_summary.txt`, "Data checks" | `src/clean_data.py` |
-| Hedge sensitivity (holding period and window) | `results/tables/hedge_sensitivity.csv`, `hedge_sensitivity_coverage.csv` | `src/hedge_sensitivity.py` |
+| Holding-period results and coverage (final report Tables 2 and 3) | `results/tables/hedge_sensitivity.csv`, `hedge_sensitivity_coverage.csv` | `src/hedge_sensitivity.py` |
 | Hedge sensitivity on shared entry dates | `results/tables/hedge_sensitivity_common_entries.csv` | `src/hedge_sensitivity.py` |
 | Cleaned weeks and pairs up to the latest week | `data/processed/weekly_clean_extended.csv`, `eligibility_log_extended.csv` | `src/extend_data.py` |
 | Weekly hedge ledger and hedge check, live weeks after 2025 | `data/processed/hedge_live_weekly_ledger.csv`, `results/tables/live_hedge_check.csv` | `src/extend_data.py` |
 
-The table and figure numbers in our revised proposal (`docs/FRE6921_Group04_RevisedProposal.docx`) differ
-from the file names: proposal Table 3 is the sample funnel, Table 4 the hedge comparison, Table 5 the
-forecast comparison, and Figures 1 and 2 are the first two figure files above.
+Output filenames retain their original baseline numbering. The final-report exhibit numbers are
+identified above. The revised proposal has its own numbering.
 
 ## Sample split
 
-We train on 2010-2019, select model settings on 2020-2021, and keep 2022-2025 for the out-of-sample
-test. The hedge comparison is reported on the training years and on the test years. The rolling hedge
-ratio uses only weeks whose sale date is on or before the hedge date. The forecast models are scored
-on the validation years only, so the test years stay untouched until the final report.
+We use 2010-2019 for initial training, 2020-2021 for model selection, and 2022-2025 for the final test.
+The rolling hedge uses only pairs completed by entry. Each expanding forecast fit uses only outcomes
+known at its origin. Forecast errors use 81 validation origins and 182 test origins, with all five
+test models evaluated on the same dates. RBF hyperparameters selected in validation stay fixed in
+test while scaling, centers, and output coefficients are refitted at each origin.
+
+On the test sample, persistence has MAE 12.05 cents per bushel and the linear model with basis has
+MAE 12.02. Both RBF models have higher MAE and RMSE than persistence. Adding basis improves the
+linear model slightly and raises RBF MAE, so its forecasting benefit is small and inconsistent across
+the tested models. The saved p-values use a paired absolute-loss normal approximation without a
+serial-correlation adjustment.
 
 ## Hedge sensitivity checks
 

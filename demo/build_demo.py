@@ -14,7 +14,7 @@ WINDOWS = (52, ROLL_WINDOW, 156)
 
 
 def load_scenarios(folder):
-    with (folder / "eligibility_log_extended.csv").open() as stream:
+    with (folder / "eligibility_log_extended.csv").open(encoding="utf-8", newline="") as stream:
         pairs = sorted((p for p in csv.DictReader(stream) if p["eligible"] == "True"),
                        key=lambda p: p["sale_date"])
     history = []
@@ -52,12 +52,12 @@ def main():
     parser.add_argument("--output", type=Path, default=LIVE / "scenario_demo.html")
     args = parser.parse_args()
     folder = LIVE if args.live else PROCESSED
-    source = (LIVE / "data_source.txt").read_text().strip() if args.live else "Committed USDA snapshot"
+    source = (LIVE / "data_source.txt").read_text(encoding="utf-8").strip() if args.live else "Committed USDA snapshot"
     data = dict(rows=load_scenarios(folder), volume=SALE_BU, size=CONTRACT_BU,
                 full=FULL_HEDGE, window=ROLL_WINDOW, source=source)
-    template = Path(__file__).with_name("scenario.html").read_text()
+    template = Path(__file__).with_name("scenario.html").read_text(encoding="utf-8")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(template.replace("/*SCENARIO_DATA*/null", json.dumps(data).replace("<", r"\u003c")))
+    args.output.write_text(template.replace("/*SCENARIO_DATA*/null", json.dumps(data).replace("<", r"\u003c")), encoding="utf-8")
     print(f"Open {args.output.resolve()} in a browser ({len(data['rows'])} eligible weeks).")
 
 
