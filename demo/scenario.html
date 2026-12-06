@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Illinois corn hedge scenarios</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#203832;font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:30px}h1{font:normal 40px/1.15 Georgia,serif;margin:0 0 10px}h2{font:normal 24px Georgia,serif;margin:18px 0 12px}p{margin:6px 0}.controls,.metrics{display:flex;gap:22px;flex-wrap:wrap}.controls{margin:20px 0;background:#e6ebe1;padding:16px}.controls label{flex:1;min-width:170px}select,input{display:block;width:100%;font:inherit;padding:5px;margin-top:4px;color:inherit}.metrics{margin:14px 0}.metrics div{flex:1;border-top:2px solid #567165;padding-top:5px;min-width:140px}strong{display:block;font-size:23px;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid #d0d7ce;padding:6px;text-align:right}th:first-child,td:first-child{text-align:left}small{color:#465d52}.barrow{display:grid;grid-template-columns:100px 1fr 100px;gap:10px;align-items:center}.track{height:12px;background:#e4e8df}.bar{height:100%;background:#356653}.barrow span:last-child{text-align:right}.negative{background:#a25941}footer{margin-top:16px;font-size:13px}
+</style><main><h1>Illinois corn hedge scenarios</h1><p>One-week sale of 50,000 bushels · CBOT corn futures · 5,000 bushels per contract</p>
+<section class="controls"><label>Hedge week<select id="week"></select></label><label>Rolling window<select id="window"><option>52</option><option selected>104</option><option>156</option></select></label><label>Custom short contracts<input id="lots" type="number" min="0" step="1" value="8"></label></section>
+<p id="prices"></p><div class="metrics" id="metrics"></div>
+<h2>Sale proceeds by strategy</h2><table><thead><tr><th>Strategy</th><th>Contracts</th><th>Futures P&amp;L</th><th>Total proceeds</th><th>Effective $/bu</th></tr></thead><tbody id="comparison"></tbody></table>
+<h2>Futures gain or loss relative to cash sale</h2><div id="chart"></div><footer><div id="source"></div>Each window uses completed eligible weekly changes through entry. Sale prices show realized outcomes. Figures exclude trading and financing costs.</footer></main>
+<script>
+const data=/*SCENARIO_DATA*/null;
+const el=id=>document.getElementById(id);
+const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+const price=n=>'$'+n.toFixed(3);
+const weeks=el('week'), windowSelect=el('window'), custom=el('lots');
+for(const [i,r] of data.rows.entries())weeks.add(new Option(r.entry+' → '+r.sale+' ('+r.period+')',i));
+weeks.selectedIndex=weeks.length-1;
+windowSelect.value=data.window;
+el('source').textContent=data.source+' · Latest eligible sale '+data.rows.at(-1).sale;
+function refresh(){
+ const r=data.rows[weeks.selectedIndex], ratio=r.ratios[windowSelect.value];
+ const suggested=Math.max(0,Math.floor(ratio*data.full+0.5));
+ const lots=custom.valueAsNumber, valid=Number.isSafeInteger(lots)&&lots>=0;
+ custom.setAttribute('aria-invalid',String(!valid));
+ el('prices').textContent=r.contract+' futures: '+price(r.start)+' at entry → '+price(r.end)+' at sale.   Cash bid at sale: '+price(r.cash)+'/bu.';
+ const scenarios=[['Unhedged',0],['1:1',data.full],['Rolling',suggested],['Custom',valid?lots:null]];
+ const pnl=n=>n*data.size*(r.start-r.end);
+ el('metrics').innerHTML=[['Rolling hedge ratio',ratio.toFixed(4)],['Rolling contracts',suggested],['Custom futures P&L',valid?money(pnl(lots)):'Enter whole lots'],['Custom effective $/bu',valid?price(r.cash+pnl(lots)/data.volume):'—']].map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
+ el('comparison').innerHTML=scenarios.map(([name,n])=>{const total=r.cash*data.volume+pnl(n);return '<tr><td>'+[name,n??'—',n===null?'—':money(pnl(n)),n===null?'—':money(total),n===null?'—':price(total/data.volume)].join('</td><td>')+'</td></tr>';}).join('');
+ const scale=Math.max(1,...scenarios.map(([,n])=>Math.abs(pnl(n))));
+ el('chart').innerHTML=scenarios.map(([name,n])=>'<div class="barrow"><span>'+name+'</span><div class="track"><div class="bar '+(pnl(n)<0?'negative':'')+'" style="width:'+100*Math.abs(pnl(n))/scale+'%"></div></div><span>'+(n===null?'—':money(pnl(n)))+'</span></div>').join('');
+}
+[weeks,windowSelect,custom].forEach(e=>e.addEventListener('input',refresh));refresh();
+</script></html>
