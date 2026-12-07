@@ -1,6 +1,6 @@
 # Excel checks
 
-This folder holds the workbooks we use to independently check the proceeds calculation for selected weeks.
+This folder holds the workbook we use to independently check the proceeds calculation, and `scenario_demo.html`, a prebuilt copy of the demo page from our saved snapshot that opens in any browser without Python. `python demo/build_demo.py --output excel/scenario_demo.html` rebuilds it.
 
 The input is `data/processed/hedge_test_weekly_ledger.csv`. It has one row per test week with the entry and
 sale prices, the rolling hedge ratio, the number of contracts held, and the sale proceeds for each position.

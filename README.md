@@ -29,7 +29,8 @@ python src/check_reproducibility.py
 `run_baseline.py` rebuilds the cleaned data, hedge baseline, holding-period checks, linear validation
 forecasts, figures, market snapshot, and cached live-week ledgers from `data/raw/`. It also writes
 `results/baseline_summary.txt`. `forecast_rbf.py` then tunes both RBF specifications and writes the
-five-model forecast test, prediction ledger, and two tuning tables. This step fits 27 validation
+five-model forecast test, prediction ledger, two tuning tables, and a test of each model with basis
+against the same model without it. This step fits 27 validation
 configurations per input set and refits at each test origin, so allow it to finish the printed grid.
 Runtime depends on the machine.
 
@@ -101,7 +102,9 @@ python src/extend_data.py --download   # pulls the latest weeks first; use this 
 The first command writes `data/processed/weekly_clean_extended.csv`, `eligibility_log_extended.csv` and
 `hedge_live_weekly_ledger.csv`, and `results/tables/live_hedge_check.csv`. The second writes the same
 files to `data/live/`, which is not committed, so the files behind our report never change.
-`data/live/data_source.txt` says which data the files came from. If the pull
+`data/live/data_source.txt` says which data the files came from. The pull checks USDA's certificate
+against both the system certificates and those of the `certifi` package, because some Python installs
+on macOS cannot find the system ones. If the pull
 or its checks fail, for example with no internet in the room, it falls back to our saved snapshot and
 says so. That is our cached copy of the data.
 
@@ -146,9 +149,11 @@ docs/              project documents
 | Five-model forecast test (final report Table 4) | `results/tables/table6_forecast_test.csv` | `src/forecast_rbf.py` |
 | Forecasts on the 182 test origins | `results/tables/forecast_test_predictions.csv` | `src/forecast_rbf.py` |
 | RBF validation grids | `results/tables/rbf_tuning_cash_only.csv`, `rbf_tuning_with_basis.csv` | `src/forecast_rbf.py` |
+| Each model with basis against the same model without it (test) | `results/tables/forecast_basis_test.csv` | `src/forecast_rbf.py` |
 | Cash bid, futures and basis (final report Figure 1) | `results/figures/figure1_prices_and_basis.png` | `src/make_figures.py` |
 | Figure 2, hedge regression (train) | `results/figures/figure2_hedge_regression_train.png` | `src/make_figures.py` |
 | Figure 3, contracts held in the test years | `results/figures/figure3_rolling_hedge_size_test.png` | `src/make_figures.py` |
+| Test-period risk comparison (demo chart) | `results/figures/hedge_verification_comparison.png` | `src/make_figures.py` |
 | Weekly hedge ledger, test years | `data/processed/hedge_test_weekly_ledger.csv` | `src/hedge_baseline.py` |
 | Market snapshot (latest basis, COT positions) | `results/tables/table6_market_snapshot.csv` | `src/market_snapshot.py` |
 | Data checks (gaps, missing weeks, excluded labels, suspected errors, futures tick) | `results/baseline_summary.txt`, "Data checks" | `src/clean_data.py` |
@@ -166,13 +171,19 @@ We use 2010-2019 for initial training, 2020-2021 for model selection, and 2022-2
 The rolling hedge uses only pairs completed by entry. Each expanding forecast fit uses only outcomes
 known at its origin. Forecast errors use 81 validation origins and 182 test origins, with all five
 test models evaluated on the same dates. RBF hyperparameters selected in validation stay fixed in
-test while scaling, centers, and output coefficients are refitted at each origin.
+test while scaling, centers, and output coefficients are refitted at each origin. The grid has 27
+settings per input set: 5, 10 or 20 centers, widths of 0.5, 1 or 2, and ridge penalties of 0.01, 0.1
+or 1. Validation MAE chose 5 centers, width 0.5 and penalty 1 without basis, and 10 centers, width 1
+and penalty 0.01 with basis.
 
 On the test sample, persistence has MAE 12.05 cents per bushel and the linear model with basis has
 MAE 12.02. Both RBF models have higher MAE and RMSE than persistence. Adding basis improves the
 linear model slightly and raises RBF MAE, so its forecasting benefit is small and inconsistent across
 the tested models. The saved p-values use a paired absolute-loss normal approximation without a
-serial-correlation adjustment.
+serial-correlation adjustment. `forecast_basis_test.csv` applies the same test to each model with
+basis against the same model without it. A positive statistic means the model with basis has larger
+absolute errors. Neither difference is significant (p = 0.64 for the linear model and 0.72 for the
+RBF).
 
 ## Hedge sensitivity checks
 

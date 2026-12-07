@@ -72,6 +72,7 @@ class RBFNetwork:
 
 
 
+@np.errstate(divide="ignore", over="ignore", invalid="ignore")
 def expanding_rbf_forecasts(d, cols, rows,
                             n_centers=10,
                             sigma=1.0,
@@ -217,17 +218,17 @@ if __name__ == "__main__":
         "RBF without basis":
             100 * expanding_rbf_forecasts(
                 d, CASH_ONLY, test,
-                n_centers=5,
-                sigma=0.5,
-                alpha=1.0
+                n_centers=int(cash_results.iloc[0]["n_centers"]),
+                sigma=cash_results.iloc[0]["sigma"],
+                alpha=cash_results.iloc[0]["alpha"]
             ),
 
         "RBF with basis":
             100 * expanding_rbf_forecasts(
                 d, WITH_BASIS, test,
-                n_centers=10,
-                sigma=1.0,
-                alpha=0.01
+                n_centers=int(basis_results.iloc[0]["n_centers"]),
+                sigma=basis_results.iloc[0]["sigma"],
+                alpha=basis_results.iloc[0]["alpha"]
             )
     }
 
@@ -273,6 +274,34 @@ if __name__ == "__main__":
 
     test_results.to_csv(
         TABLES / "table6_forecast_test.csv",
+        index=False
+    )
+
+    basis_tests = []
+
+    for family in ["Linear regression", "RBF"]:
+
+        errors_without = y_actual - predictions[f"{family} without basis"]
+        errors_with = y_actual - predictions[f"{family} with basis"]
+
+        dm_stat, dm_p = dm_test(errors_with, errors_without)
+
+        basis_tests.append({
+            "Model": family,
+            "Weeks": len(test),
+            "MAE_without_basis": np.mean(np.abs(errors_without)),
+            "MAE_with_basis": np.mean(np.abs(errors_with)),
+            "DM_statistic": dm_stat,
+            "DM_p_value": dm_p
+        })
+
+    basis_test = pd.DataFrame(basis_tests)
+
+    print("\nWith basis against the same model without basis (2022-2025):")
+    print(basis_test.round(4).to_string(index=False))
+
+    basis_test.to_csv(
+        TABLES / "forecast_basis_test.csv",
         index=False
     )
 

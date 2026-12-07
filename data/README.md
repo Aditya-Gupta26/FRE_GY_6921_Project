@@ -93,8 +93,24 @@ window (from `src/extend_data.py`). Both use the same rules.
 
 ### `processed/hedge_sensitivity_ledger.csv`
 
-One row per trade, holding period, estimation window and position, from `src/hedge_sensitivity.py`.
-The main README describes it under "Hedge sensitivity checks".
+One row per test trade, holding period, estimation window and position, from `src/hedge_sensitivity.py`.
+The main README describes the checks under "Hedge sensitivity checks".
+
+| Column | Meaning |
+|---|---|
+| `entry_date`, `sale_date`, `contract`, `fnd` | Hedge date, sale date, the contract held throughout and its first notice day |
+| `cash_entry`, `fut_entry`, `cash_sale`, `fut_sale` | Prices on the hedge date and the sale date ($/bu) |
+| `dS`, `dF` | Change in cash bid and in futures price over the whole holding period (cents/bu) |
+| `horizon_weeks` | Holding period in weeks (1, 2 or 4 by default) |
+| `window_observations` | Eligible one-week pairs in the rolling window (52, 104 or 156 by default) |
+| `strategy` | `no_hedge`, `one_to_one`, `static_min_variance` or `rolling_min_variance` |
+| `contracts` | Short contracts held |
+| `estimate_start`, `estimate_end`, `estimate_pairs` | First hedge date, last sale date and number of pairs behind the estimated ratio; empty and 0 for `no_hedge` and `one_to_one` |
+| `h_estimated` | Estimated hedge ratio (the training-year ratio for the static position); empty for `no_hedge` and `one_to_one` |
+| `dV_c_bu` | Change in effective sale price: `dS` minus 0.1 times `contracts` times `dF` (cents/bu) |
+| `futures_pnl_usd` | 5,000 times `contracts` times (`fut_entry` minus `fut_sale`) |
+| `sale_proceeds_usd` | 50,000 times `cash_sale` plus `futures_pnl_usd` |
+| `proceeds_change_usd` | Change in proceeds against the crop's cash value on the hedge date: 500 times `dV_c_bu` |
 
 ## Fresh data for the live demo
 

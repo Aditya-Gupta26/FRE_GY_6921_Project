@@ -91,6 +91,37 @@ def figure3():
     plt.close(fig)
 
 
+def risk_comparison():
+    t = pd.read_csv(TABLES / "table3_hedge_performance.csv")
+    t = t[t["sample"].str.startswith("test")].reset_index(drop=True)
+    names = {"No hedge": "Unhedged", "1:1 hedge": "1:1", "Static min-variance": "Static", "Rolling min-variance": "Rolling"}
+    colors = {"No hedge": "#8b958d", "1:1 hedge": "#548068", "Static min-variance": "#548068", "Rolling min-variance": "#275a48"}
+    bg, dark, mid = "#f6f5f0", "#1f3a33", "#3d5a50"
+    fig = plt.figure(figsize=(5.6, 2.85), facecolor=bg)
+    fig.text(0.036, 0.885, "A ten-contract hedge captured most of the risk reduction", fontsize=10.5, weight="bold", color=dark)
+    fig.text(0.036, 0.8, "Standard deviation of the weekly change in effective sale price (cents per bushel)", fontsize=7.5,
+             color=mid)
+    ax = fig.add_axes([0.305, 0.26, 0.6, 0.48], facecolor=bg)
+    ax.axis("off")
+    top = t["sd_dV_c_bu"].max()
+    for i, r in t.iterrows():
+        head, n = r["strategy"].rstrip(")").split(" (")
+        label = names[head] if head == "No hedge" else f"{names[head]} · {n.replace('-', '–')}"
+        y = len(t) - 1 - i
+        ax.barh(y, r["sd_dV_c_bu"], height=0.42, color=colors[head])
+        ax.text(r["sd_dV_c_bu"] + 0.012 * top, y, f"{r['sd_dV_c_bu']:.2f}", va="center", fontsize=8.5, weight="bold",
+                color=dark)
+        ax.text(-0.4488, y, label, transform=ax.get_yaxis_transform(), va="center", fontsize=8, color=dark)
+    ax.set_xlim(0, top * 1.08)
+    ax.set_ylim(-0.5, len(t) - 0.5)
+    fig.text(0.036, 0.165, f"{t['weeks'].iloc[0]} eligible one-week hedges, 2022–2025. "
+             f"Rolling window: {ROLL_WINDOW} completed weekly observations.", fontsize=7.5, color=mid)
+    fig.text(0.036, 0.085, "Source: results/tables/table3_hedge_performance.csv. Trading and financing costs excluded.",
+             fontsize=6.5, color=mid)
+    fig.savefig(FIGURES / "hedge_verification_comparison.png", dpi=200, facecolor=bg)
+    plt.close(fig)
+
+
 def main(verbose=True):
     FIGURES.mkdir(parents=True, exist_ok=True)
     w = pd.read_csv(PROCESSED / "weekly_clean.csv", parse_dates=["date"])
@@ -98,6 +129,7 @@ def main(verbose=True):
     figure1(w)
     figure2(p)
     figure3()
+    risk_comparison()
     if verbose:
         print("\nSaved figures:", ", ".join(sorted(f.name for f in FIGURES.glob("*.png"))))
 

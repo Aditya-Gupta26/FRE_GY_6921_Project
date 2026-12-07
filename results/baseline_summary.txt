@@ -70,7 +70,7 @@ Table 5: regression coefficients fitted on 2010-2019 (change in cents/bu; inputs
   with basis  prev_change     7.9404 (SE 4.7148, t 1.68)  R2 0.0183, n 434
   with basis  basis          -8.4674 (SE 4.3056, t -1.97)  R2 0.0183, n 434
 
-Saved figures: figure1_prices_and_basis.png, figure2_hedge_regression_train.png, figure3_rolling_hedge_size_test.png
+Saved figures: figure1_prices_and_basis.png, figure2_hedge_regression_train.png, figure3_rolling_hedge_size_test.png, hedge_verification_comparison.png
 
 Table 6: market snapshot
   Illinois, week ending 2026-11-13: cash bid 4.23, Dec futures 4.4520, basis -0.2220 $/bu

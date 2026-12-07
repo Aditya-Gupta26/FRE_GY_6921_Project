@@ -1,10 +1,18 @@
 import io
 import json
+import ssl
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
 import pandas as pd
+
+SSL_CONTEXT = ssl.create_default_context()
+try:
+    import certifi
+    SSL_CONTEXT.load_verify_locations(certifi.where())
+except ImportError:
+    pass
 
 from clean_data import check_weekly
 from config import (API_CSV, API_META, COMMODITY, COT_API, COT_CODE, COT_CSV, COT_PAGE, DATASET_PAGE, MARKET,
@@ -21,7 +29,7 @@ COT_COLUMNS = ["report_date_as_yyyy_mm_dd", "market_and_exchange_names", "open_i
 
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "python-urllib"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=60, context=SSL_CONTEXT) as r:
         return r.read()
 
 
